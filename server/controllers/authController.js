@@ -35,7 +35,10 @@ export const login = async (req, res) => {
 	const { email } = req.body;
 
 	try {
-		const user = await Users.findOne({ email });
+		const user = await Users.findOne({ email }).populate({
+			path: 'friends',
+			select: '-password',
+		});
 		user.password = undefined;
 		const token = createToken(user?._id);
 

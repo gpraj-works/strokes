@@ -9,7 +9,8 @@ const envConfig = {
 	appUrl: 'https://strokeserver.vercel.app/api/v1',
 	mail: {
 		host: process.env.MAIL_HOST,
-		secureConnection: true,
+		port: 465,
+		secure: true, // true for port 465 (SSL), false for port 587 (TLS)
 		auth: {
 			user: process.env.MAIL_USERNAME,
 			pass: process.env.MAIL_PASSWORD,

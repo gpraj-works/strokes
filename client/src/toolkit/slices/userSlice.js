@@ -1,9 +1,10 @@
 import { createSlice } from '@reduxjs/toolkit';
 import { loadState, removeState, saveState } from '../../utils/localStorage';
-import { user } from '../../utils/TestData';
+
+const storedUser = loadState('user');
 
 const initialState = {
-	user: loadState('user') ?? user,
+	user: storedUser?.token ? storedUser : null,
 	edit: false,
 };
 

@@ -15,7 +15,12 @@ const __dirname = path.resolve(path.dirname(''));
 
 app.use(express.static(path.join(__dirname, 'views')));
 app.use(helmet());
-app.use(cors({ origin: ['https://stroke.vercel.app'], credentials: true }));
+const allowedOrigins = [
+	'https://stroke.vercel.app',
+	'http://localhost:5173',
+	'http://127.0.0.1:5173',
+];
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(express.json({ limit: '10mb' }));

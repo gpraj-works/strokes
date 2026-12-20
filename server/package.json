@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "nodemon index.js"
+    "start": "nodemon --require ./polyfills/slowbuffer.cjs index.js",
+    "seed": "node --require ./polyfills/slowbuffer.cjs seed.js"
   },
   "keywords": [],
   "author": "",

@@ -138,6 +138,7 @@ const HomePage = () => {
 
 	const getUser = async () => {
 		const response = await getUserInfo({ token: user?.token });
+		if (!response) return;
 		const updatedUser = { token: user?.token, ...response };
 		dispatch(UserLogin(updatedUser));
 	};

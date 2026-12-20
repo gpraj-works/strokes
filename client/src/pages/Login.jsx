@@ -11,6 +11,11 @@ import { apiRequest } from '../utils/httpReq';
 import { useNavigate } from 'react-router-dom';
 import { UserLogin } from '../toolkit/slices/userSlice';
 
+const DEMO_CREDENTIALS = {
+	email: 'alex@strokes.dev',
+	password: 'Password@123',
+};
+
 const Login = () => {
 	const navigate = useNavigate();
 
@@ -18,7 +23,10 @@ const Login = () => {
 		register,
 		handleSubmit,
 		formState: { errors },
-	} = useForm({ mode: 'onChange' });
+	} = useForm({
+		mode: 'onChange',
+		defaultValues: DEMO_CREDENTIALS,
+	});
 
 	const [errMsg, setErrMsg] = useState('');
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -66,6 +74,16 @@ const Login = () => {
 							Login to your account
 						</p>
 						<p className='text-accent-light'>Welcome back!</p>
+						<div className='mt-1 rounded-md border accent-border bg-secondary px-3 py-2 text-xs text-accent-light'>
+							Demo credentials pre-filled:{' '}
+							<span className='text-accent-white font-medium'>
+								{DEMO_CREDENTIALS.email}
+							</span>{' '}
+							/{' '}
+							<span className='text-accent-white font-medium'>
+								{DEMO_CREDENTIALS.password}
+							</span>
+						</div>
 					</div>
 					<form
 						className='py-8 flex flex-col gap-5'

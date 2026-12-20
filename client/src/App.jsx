@@ -26,6 +26,7 @@ function App() {
 				<Route path='/register' element={<Register />} />
 				<Route path='/login' element={<Login />} />
 				<Route path='/reset-password' element={<ResetPassword />} />
+				<Route path='*' element={<Navigate to='/' replace />} />
 			</Routes>
 		</div>
 	);
