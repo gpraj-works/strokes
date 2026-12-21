@@ -1,3 +1,4 @@
+import './polyfills/slowbuffer.cjs';
 import bodyParser from 'body-parser';
 import cors from 'cors';
 import express from 'express';
