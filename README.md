@@ -1,228 +1,174 @@
 # Strokes
 
-Strokes is a full-stack social media web application built with the **MERN stack** (MongoDB, Express.js, React, Node.js), **Redux Toolkit**, **Tailwind CSS**, and **Cloudinary**. Users can register and verify accounts, publish posts with media, like and comment with nested replies, search for people and posts, manage friendships, and switch between light and dark themes.
+A full-stack social media web application built with **React**, **Redux Toolkit**, **Tailwind CSS**, **Node.js**, **Express**, **MongoDB**, and **Cloudinary** — featuring JWT authentication with email verification, posts with media uploads, nested comment replies, live people and post search, bidirectional friend management, and dark/light theming.
 
-- **Live App:** https://stroke.vercel.app/
-- **API Base URL:** https://strokeserver.vercel.app/api/v1
-- **Repository:** https://github.com/gpraj-works/strokes
-- **Demo Account** (after seeding): `alex@strokes.dev` / `Password@123`
-
----
-
-## Key Features
-
-- **Authentication & Account Security**
-  - Registration with bcrypt password hashing and email verification links (Nodemailer)
-  - JWT-based login and route protection (`Authorization: Bearer <token>`)
-  - Password reset flow via emailed token link
-- **Feed & Post Management**
-  - Create text and media posts (image, video, GIF via Cloudinary)
-  - Delete your own posts
-  - Like/unlike posts and view friends' posts prioritized at the top of the feed
-- **Comments & Nested Replies**
-  - Add comments and reply to existing comments
-  - Like/unlike individual comments and replies
-- **People & Post Search**
-  - Debounced live people-search dropdown in the top bar matching first name, last name, full name, profession, and location
-  - Post search matching both post description and author name (with friends' posts ranked first)
-  - Regex-escaped queries to prevent invalid-pattern crashes
-- **Friend Management**
-  - View friend requests (accept/deny) and friend suggestions
-  - View friends list on both desktop and mobile with empty state and profile navigation
-  - Send friend requests or unfriend directly from user profiles or your friends list (cleans up both users' friend arrays and prior request records so users can reconnect later)
-- **Profile & Preferences**
-  - Minimal top bar with Home and Profile avatar navigation
-  - Profile view displaying user details, posts, friends list, and (for your own profile) edit modal, light/dark theme toggle, and logout
-
----
-
-## Architecture
-
-```mermaid
-flowchart LR
-    Client["React + Vite Client<br/>(Vercel)"]
-    API["Express REST API<br/>(Vercel Serverless)"]
-    DB["MongoDB Atlas<br/>(Mongoose)"]
-    Cloud["Cloudinary<br/>(Media Uploads)"]
-    SMTP["SMTP Mail Server<br/>(Nodemailer)"]
-
-    Client -->|"HTTPS / JSON + JWT"| API
-    Client -->|"Unsigned multipart upload"| Cloud
-    API -->|"Cached connection"| DB
-    API -->|"Verification & reset emails"| SMTP
-```
-
-The frontend and backend are deployed as **separate Vercel projects** from a single repository (`client/` and `server/`).
-
----
+**Live App:** [stroke.vercel.app](https://stroke.vercel.app/) · **API:** [strokeserver.vercel.app/api/v1](https://strokeserver.vercel.app/api/v1) · **Demo Login** *(after seeding)*: `alex@strokes.dev` / `Password@123`
 
 ## Tech Stack
 
-| Layer | Technologies |
-| --- | --- |
-| **Frontend** | React 18, Vite 4, Redux Toolkit, React Router 6, React Hook Form, Axios, Tailwind CSS 3, Moment.js, React Icons |
-| **Backend** | Node.js 26.x, Express 4, Mongoose 8, JWT (`jsonwebtoken`), `bcryptjs`, Helmet, CORS, Morgan, Nodemailer |
-| **Database & Media** | MongoDB Atlas, Cloudinary (unsigned uploads) |
-| **Hosting** | Vercel (separate projects for `client` and `server`) |
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend** | React 18, Vite 4, React Router 6, Redux Toolkit, React Hook Form, Axios |
+| **Styling & UI** | Tailwind CSS 3, Moment.js, React Icons, CSS variable-based dark/light themes |
+| **Backend** | Node.js 26.x, Express 4, Helmet, CORS, Morgan, Nodemailer |
+| **Database & Auth** | MongoDB Atlas (Mongoose 8), JWT (`jsonwebtoken`), `bcryptjs` |
+| **Media & Hosting** | Cloudinary (unsigned uploads), separate Vercel deployments for `client` and `server` |
 
----
+## Key Features
+
+- **Authentication & Email Flows**: Registration with `bcryptjs` password hashing, email verification links via Nodemailer (SMTP/SSL), JWT-protected endpoints (`Authorization: Bearer <token>`), and tokenized password reset with dedicated HTML views (`server/views/`).
+- **Feed & Media Posts**: Create text and media posts (image, video, GIF uploaded to Cloudinary), delete your own posts, toggle likes, and view feeds prioritized with friends' posts first. Upload errors are surfaced inline rather than swallowed silently.
+- **Comments & Nested Replies**: Comment on posts, reply to individual comments, and toggle likes on both comments and replies.
+- **Live People & Post Search**: Debounced (300 ms) top-bar dropdown searching users by first name, last name, full name, profession, or location (`POST /api/v1/users/search`). Submitting searches on `/` also filters posts by both description and author name while escaping regex characters and keeping non-friend matches visible.
+- **Bidirectional Friend Management**: Accept or deny incoming friend requests, browse suggested users, view the friends list on both desktop and mobile (with empty state), and add or unfriend users directly from profiles or your friends list. Unfriending updates both users' `friends` arrays and clears prior `FriendRequest` documents so users can reconnect later.
+- **Minimal Top Bar & Profile Hub**: The top bar exposes only the logo, search bar, **Home**, and **Profile** avatar links. Navigating to your profile (`/profile/:id`) displays your posts, friends list, and account controls (edit profile modal, light/dark theme toggle, and logout). Profile updates reissue a fresh JWT bound to the updated user document.
+- **Serverless Resilience on Vercel (Node.js 26)**: Mongoose connections are cached across serverless invocations with `serverSelectionTimeoutMS: 5000`; a pre-router middleware runs after `cors()` so database outages return a clean `503` JSON response with CORS headers instead of hanging into a `504` timeout. A `SlowBuffer` polyfill (`server/polyfills/slowbuffer.cjs`) is loaded at the entrypoint for compatibility with `jsonwebtoken`'s `buffer-equal-constant-time` dependency on Node.js 25+.
+
+## MongoDB Data Model & API Reference
+
+### Mongoose Models
+
+| Model | Key Fields | Purpose |
+| :--- | :--- | :--- |
+| `Users` | `firstName`, `lastName`, `email` (unique), `password`, `location`, `profileUrl`, `profession`, `friends` (`ObjectId[]`), `views` (`String[]`), `verified` | User profiles, authentication state, and bidirectional friend graph |
+| `Posts` | `userId` (`Users` ref), `description`, `image`, `likes` (`String[]`), `comments` (`ObjectId[]`) | Feed posts and engagement references |
+| `Comments` | `userId`, `postId`, `comment`, `from`, `likes`, `replies[]` (`rid`, `userId`, `from`, `replyAt`, `comment`, `likes`) | Comments with embedded nested replies and per-reply likes |
+| `FriendRequest` | `requestFrom` (`Users` ref), `requestTo` (`Users` ref), `requestStatus` | Pending, accepted, or denied friend requests |
+| `Verification` | `userId`, `token`, `createdAt`, `expiresAt` | Hashed email verification tokens |
+| `Password-Reset` | `userId` (unique), `email` (unique), `token`, `createdAt`, `expiresAt` | Hashed password reset tokens |
+
+### REST API (`/api/v1`)
+
+| Group | Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| **Auth** | `POST` | `/auth/register` | No | Register a user and send verification email |
+| | `POST` | `/auth/login` | No | Authenticate user and return profile + JWT |
+| **Users** | `GET` | `/users/verify/:userId/:token` | No | Verify email address |
+| | `POST` | `/users/request-password-reset` | No | Send password reset link |
+| | `GET` | `/users/reset-password/:userId/:token` | No | Validate reset link and redirect |
+| | `POST` | `/users/reset-password` | No | Update password |
+| | `POST` | `/users/userById/:id?` | JWT | Fetch current or target user with populated friends |
+| | `PUT` | `/users/update-user` | JWT | Update profile fields and return refreshed JWT |
+| | `POST` | `/users/search` | JWT | Search users by name, profession, or location |
+| | `POST` | `/users/suggested-friends` | JWT | List non-friend user suggestions |
+| | `POST` | `/users/friend-request` | JWT | Send a friend request |
+| | `POST` | `/users/get-friend-request` | JWT | List pending incoming friend requests |
+| | `POST` | `/users/accept-request` | JWT | Accept or deny a friend request |
+| | `POST` | `/users/unfriend` | JWT | Remove friendship bidirectionally and clear prior requests |
+| | `POST` | `/users/profile-view` | JWT | Record a profile view |
+| **Posts** | `POST` | `/posts` | JWT | Fetch feed posts (optional `search` for description/author) |
+| | `POST` | `/posts/create-post` | JWT | Create a post |
+| | `GET` | `/posts/:id` | JWT | Fetch a single post by ID |
+| | `POST` | `/posts/get-user-post/:id` | JWT | Fetch posts by user ID |
+| | `DELETE` | `/posts/:id` | JWT | Delete a post |
+| | `GET` | `/posts/comments/:postId` | No | Fetch comments and replies for a post |
+| | `POST` | `/posts/comment/:id` | JWT | Add a comment to a post |
+| | `POST` | `/posts/reply-comment/:id` | JWT | Add a reply to a comment |
+| | `POST` | `/posts/like/:id` | JWT | Toggle like on a post |
+| | `POST` | `/posts/like-comment/:id/:rid?` | JWT | Toggle like on a comment or reply |
 
 ## Project Structure
 
 ```text
 strokes/
-├── package.json              # Root scripts (setup-project, start-project)
-├── start.js                  # Runs client and server concurrently for local dev
-├── client/                   # React + Vite frontend
-│   ├── vercel.json           # SPA rewrite rules
+├── package.json                  # Root orchestration scripts
+├── start.js                      # Spawns client and server concurrently with prefixed logs
+├── client/
+│   ├── vercel.json               # SPA fallback rewrite rules
+│   ├── package.json              # Pins Node.js 26.x via engines
 │   └── src/
-│       ├── components/       # TopBar, PostCard, ProfileCard, FriendsCard, EditProfile, etc.
-│       ├── pages/            # HomePage, Profile, Login, Register, ResetPassword
-│       ├── toolkit/          # Redux store & slices (user, posts, theme)
-│       └── utils/            # Axios API client, Cloudinary upload helper, localStorage
-└── server/                   # Express + MongoDB REST API
-    ├── index.js              # Express app & Vercel serverless entrypoint
-    ├── vercel.json           # @vercel/node build & routing config
-    ├── seed.js               # Database seeder (users, posts, comments, friend requests)
-    ├── config/               # Environment & cached MongoDB connection setup
-    ├── controllers/          # authController, userController, postController
-    ├── middlewares/          # JWT auth, validation, error handler
-    ├── models/               # Users, Posts, Comments, FriendRequest, Verification, PasswordReset
-    ├── polyfills/            # Node.js 25+ SlowBuffer polyfill for jsonwebtoken/jwa
-    ├── routes/               # /auth, /users, /posts routers
-    └── views/                # Email verification & password reset HTML pages
+│       ├── components/           # TopBar, PostCard, ProfileCard, FriendsCard, EditProfile, etc.
+│       ├── pages/                # HomePage, Profile, Login, Register, ResetPassword
+│       ├── toolkit/              # Redux store & slices (user, posts, theme)
+│       └── utils/                # Axios client, Cloudinary upload helper, localStorage
+└── server/
+    ├── index.js                  # Express app, CORS allowlist, DB middleware, Vercel entrypoint
+    ├── vercel.json               # @vercel/node build & routing config
+    ├── package.json              # Pins Node.js 26.x via engines
+    ├── seed.js                   # Seeds users, posts, comments, and friend requests
+    ├── config/                   # Environment config & cached MongoDB connection
+    ├── controllers/              # authController, userController, postController
+    ├── middlewares/              # authMiddleware, validationMiddleware, errorMiddleware
+    ├── models/                   # Mongoose schemas
+    ├── polyfills/                # Node.js 25+ SlowBuffer polyfill (slowbuffer.cjs)
+    ├── routes/                   # /auth, /users, /posts routers
+    └── views/                    # Email verification & password reset HTML pages
 ```
 
----
-
-## API Reference
-
-Base URL: `/api/v1`
-
-### Auth (`/auth`)
-
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `POST` | `/auth/register` | No | Register a new user and send verification email |
-| `POST` | `/auth/login` | No | Authenticate user and return profile + JWT |
-
-### Users (`/users`)
-
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/users/verify/:userId/:token` | No | Verify email address |
-| `POST` | `/users/request-password-reset` | No | Send password reset email |
-| `GET` | `/users/reset-password/:userId/:token` | No | Validate reset link and redirect |
-| `POST` | `/users/reset-password` | No | Update password |
-| `POST` | `/users/userById/:id?` | Yes | Fetch current or target user with populated friends |
-| `PUT` | `/users/update-user` | Yes | Update profile details and refresh JWT |
-| `POST` | `/users/search` | Yes | Search users by name, profession, or location |
-| `POST` | `/users/suggested-friends` | Yes | List non-friend user suggestions |
-| `POST` | `/users/friend-request` | Yes | Send a friend request |
-| `POST` | `/users/get-friend-request` | Yes | List pending incoming friend requests |
-| `POST` | `/users/accept-request` | Yes | Accept or deny a friend request |
-| `POST` | `/users/unfriend` | Yes | Remove friendship bidirectionally and clear prior requests |
-| `POST` | `/users/profile-view` | Yes | Record a profile view |
-
-### Posts (`/posts`)
-
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `POST` | `/posts` | Yes | List feed posts (optional `search` query for description/author) |
-| `POST` | `/posts/create-post` | Yes | Create a post |
-| `GET` | `/posts/:id` | Yes | Get a single post by ID |
-| `POST` | `/posts/get-user-post/:id` | Yes | Get posts authored by a user |
-| `DELETE` | `/posts/:id` | Yes | Delete a post |
-| `GET` | `/posts/comments/:postId` | No | Get comments and nested replies for a post |
-| `POST` | `/posts/comment/:id` | Yes | Add a comment to a post |
-| `POST` | `/posts/reply-comment/:id` | Yes | Reply to a comment |
-| `POST` | `/posts/like/:id` | Yes | Toggle like on a post |
-| `POST` | `/posts/like-comment/:id/:rid?` | Yes | Toggle like on a comment or reply |
-
----
-
-## Engineering Highlights
-
-- **Serverless-safe MongoDB handling:** `server/config/dbConfig.js` caches the Mongoose connection promise across invocations, clears the cache on failure, and enforces a 5 s `serverSelectionTimeoutMS`. A pre-router middleware runs after `cors()` so database outages return a clean `503` JSON response with CORS headers rather than hanging into a Vercel `504` timeout.
-- **Node.js 26 compatibility:** Older transitive dependencies of `jsonwebtoken` (`buffer-equal-constant-time`) still reference `buffer.SlowBuffer`, removed in Node.js 25+. `server/polyfills/slowbuffer.cjs` is imported at the top of `server/index.js` so both local scripts and Vercel's `@vercel/node` entrypoint run cleanly on Node 26.
-- **Resilient auth & upload flows:** Profile updates issue a fresh JWT bound to the updated user document (`updatedUser._id`), and `fileUpload.js` surfaces explicit Cloudinary error messages instead of silently falling back to stale image URLs.
-- **Explicit CORS allowlist:** Configured with `credentials: true` for the production frontend (`https://stroke.vercel.app`) and local Vite dev server (`http://localhost:5173`).
-
----
-
-## Local Development
+## Getting Started
 
 ### Prerequisites
 
-- Node.js `26.x`
-- A MongoDB Atlas (or local MongoDB) connection string
-- A Cloudinary account with an unsigned upload preset (default name: `strokes`)
-- SMTP credentials (optional, required for verification and password reset emails)
+- Node.js `26.x` and npm
+- A **MongoDB Atlas** (or local MongoDB) database
+- A **Cloudinary** account with an unsigned upload preset (default: `strokes`)
+- SMTP credentials *(optional, required for verification and password reset emails)*
 
-### 1. Clone & Install
+### Local Setup
 
-```bash
-git clone https://github.com/gpraj-works/strokes.git
-cd strokes
-npm run setup-project
-```
+1. **Clone the repository and install dependencies**
+   ```bash
+   git clone https://github.com/gpraj-works/strokes.git
+   cd strokes
+   npm run setup-project
+   ```
 
-### 2. Configure Environment Variables
+2. **Configure environment variables**
 
-**`server/.env`**
+   Create `server/.env`:
+   ```env
+   MONGO_URI=your_mongodb_connection_string
+   SECRET=your_jwt_secret
+   MAIL_HOST=your_smtp_host
+   MAIL_USERNAME=your_smtp_username
+   MAIL_PASSWORD=your_smtp_password
+   ```
 
-| Variable | Description |
-| --- | --- |
-| `MONGO_URI` | MongoDB connection string |
-| `SECRET` | Secret key used to sign JWTs |
-| `MAIL_HOST` | SMTP host for Nodemailer (port `465`, SSL) |
-| `MAIL_USERNAME` | SMTP username / sender email |
-| `MAIL_PASSWORD` | SMTP password / app password |
+   Create `client/.env`:
+   ```env
+   VITE_REACT_CLOUD_NAME=your_cloudinary_cloud_name
+   VITE_CLOUDINARY_UPLOAD_PRESET=strokes
+   VITE_API_URL=http://localhost:3002/api/v1
+   ```
+   > `VITE_CLOUDINARY_UPLOAD_PRESET` defaults to `strokes` and `VITE_API_URL` automatically falls back to `http://localhost:3002/api/v1` in development.
 
-**`client/.env`**
+3. **Seed starter data *(optional)***
+   ```bash
+   npm --prefix server run seed
+   ```
+   Populates sample users, posts, comments, and friend requests and prints the demo login (`alex@strokes.dev` / `Password@123`).
 
-| Variable | Description |
-| --- | --- |
-| `VITE_REACT_CLOUD_NAME` | Cloudinary cloud name |
-| `VITE_CLOUDINARY_UPLOAD_PRESET` | *(Optional)* Unsigned upload preset name (defaults to `strokes`) |
-| `VITE_API_URL` | *(Optional)* Override API base URL (defaults to `http://localhost:3002/api/v1` in dev) |
+4. **Run client and server together**
+   ```bash
+   npm run start-project
+   ```
+   Open [http://localhost:5173](http://localhost:5173) (API runs on [http://localhost:3002](http://localhost:3002)).
 
-### 3. Seed Sample Data (Optional)
+## Available Scripts
 
-```bash
-npm --prefix server run seed
-```
+| Command | Description |
+| :--- | :--- |
+| `npm run setup-project` | Installs dependencies in both `server/` and `client/` |
+| `npm run start-project` | Starts both server (nodemon) and client (Vite) with prefixed logs |
+| `npm --prefix server run seed` | Seeds starter users, posts, comments, and friend requests |
+| `npm --prefix client run build` | Builds the production Vite bundle into `client/dist/` |
+| `npm --prefix client run lint` | Runs ESLint across `client/` (`--max-warnings 0`) |
 
-Seeds sample users, posts, comments, and friend requests. Prints the test credentials (`alex@strokes.dev` / `Password@123`).
+## Deployment (Vercel)
 
-### 4. Run Both Apps
+- `client/` and `server/` are deployed as **separate Vercel projects**, both pinned to `"engines": { "node": "26.x" }`.
+- In **MongoDB Atlas → Network Access**, allow `0.0.0.0/0` so Vercel's dynamic serverless egress IPs can connect.
+- Set `server/.env` variables in the server project's Vercel Environment Variables, and `client/.env` variables (notably `VITE_REACT_CLOUD_NAME`) in the client project's build environment. Redeploy after any env var change.
 
-```bash
-npm run start-project
-```
+## Engineering Trade-offs & Production Roadmap
 
-- Client: `http://localhost:5173`
-- Server: `http://localhost:3002`
+This project prioritizes a straightforward MERN deployment with clear separation between frontend and serverless API. Before scaling to production traffic, the next recommended improvements are:
 
----
+- **Automated tests & CI**: Add unit/integration tests covering auth, friend request/unfriend transactions, search edge cases, and React UI flows (plus remove placeholder `test` script in `server/package.json`).
+- **Environment-driven origins & URLs**: Move hardcoded production URLs in `server/config/envConfig.js` and the CORS allowlist in `server/index.js` into environment variables for preview/staging deployments.
+- **Authorization & validation hardening**: Enforce post ownership checks on `DELETE /posts/:id`, protect `GET /posts/comments/:postId` if private feeds are introduced, validate ObjectIds before querying, and replace `alert()`/`confirm()` dialogs with in-app toasts and modals.
+- **Feature & media polish**: Add post editing, cursor-based feed pagination, and signed server-side media uploads (avoiding reliance on an unsigned client preset).
 
-## Deployment Notes (Vercel)
+## License
 
-- Both `client/` and `server/` declare `"engines": { "node": "26.x" }` in their `package.json`, which pins the Node.js runtime on Vercel.
-- Configure `server/.env` variables in the **server** Vercel project settings, and ensure **MongoDB Atlas → Network Access** allows `0.0.0.0/0` for Vercel's dynamic egress IPs.
-- Configure `client/.env` variables (especially `VITE_REACT_CLOUD_NAME`) in the **client** Vercel project settings; Vite embeds `VITE_*` variables at build time, so redeploy after changes.
-
----
-
-## Known Limitations & Future Improvements
-
-- Automated unit/integration tests are not yet configured.
-- Post editing is not yet implemented (create and delete are supported).
-- Media uploads require an active Cloudinary account and matching unsigned upload preset.
-- Hardcoded deployment URLs in `server/config/envConfig.js` and `server/index.js` CORS allowlist can be moved to environment variables for multi-environment setups.
-
----
-
-## Author & License
-
-Created by **Pushparaj Gunasekaran** — licensed under the [MIT License](https://opensource.org/licenses/MIT).
+Licensed under the [MIT License](https://opensource.org/licenses/MIT).
