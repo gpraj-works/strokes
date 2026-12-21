@@ -28,14 +28,26 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 app.use(morgan('dev'));
+app.use('/api/v1', async (req, res, next) => {
+	try {
+		await dbConnect();
+		next();
+	} catch (error) {
+		return res.status(503).json({
+			status: 'FAILED',
+			message: 'Database connection failed',
+		});
+	}
+});
 app.use('/api/v1', router);
 
 app.use('/', (req, res) => res.json({ message: 'Welcome to strokes' }));
 
 app.use(errorMiddleware);
 
-await dbConnect();
-
-app.listen(port, () => console.log(`🔸 Server running on ${port}`));
+if (!process.env.VERCEL) {
+	await dbConnect().catch(() => {});
+	app.listen(port, () => console.log(`🔸 Server running on ${port}`));
+}
 
 export default app;
