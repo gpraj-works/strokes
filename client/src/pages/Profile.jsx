@@ -1,18 +1,20 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
-import { FriendsCard, Loading, PostCard, ProfileCard, TopBar } from '../components'; //prettier-ignore
+import { EditProfile, FriendsCard, Loading, PostCard, ProfileCard, TopBar } from '../components'; //prettier-ignore
 import { useEffect, useState } from 'react';
 import {
 	deletePost,
 	fetchPosts,
 	getUserInfo,
 	likePost,
+	unfriendUser,
 } from '../utils/httpReq';
+import { UserLogin } from '../toolkit/slices/userSlice';
 
 const Profile = () => {
 	const { id } = useParams();
 	const dispatch = useDispatch();
-	const { user } = useSelector((state) => state.user);
+	const { user, edit } = useSelector((state) => state.user);
 	const { posts } = useSelector((state) => state.posts);
 	const [userInfo, setUserInfo] = useState(user);
 	const [loading, setLoading] = useState(false);
@@ -41,11 +43,29 @@ const Profile = () => {
 		await getPosts();
 	};
 
+	const handleUnfriend = async (friendId) => {
+		if (!confirm('Remove this friend?')) return;
+		const response = await unfriendUser(friendId, user?.token);
+		if (response?.status === true && response?.user) {
+			dispatch(UserLogin({ token: user?.token, ...response.user }));
+		} else {
+			alert(response?.message || 'Unable to unfriend');
+		}
+	};
+
+	const isOwnProfile = !id || id === user?._id;
+
 	useEffect(() => {
 		setLoading(true);
 		getUser();
 		getPosts();
-	}, []);
+	}, [id]);
+
+	useEffect(() => {
+		if (id === user?._id && user) {
+			setUserInfo(user);
+		}
+	}, [user, id]);
 
 	return (
 		<>
@@ -53,13 +73,31 @@ const Profile = () => {
 				<TopBar />
 				<div className='w-full flex gap-2 lg:gap-4 pt-5 pb-10 h-full'>
 					<div className='hidden w-1/3 lg:w-1/4 h-full md:flex flex-col gap-3 overflow-y-auto'>
-						<ProfileCard user={userInfo} />
+						<ProfileCard
+							user={userInfo}
+							showAccountActions
+							onFriendChange={getUser}
+						/>
 						<div className='block lg:hidden'>
-							<FriendsCard friends={userInfo?.friends} />
+							<FriendsCard
+								friends={userInfo?.friends}
+								onUnfriend={isOwnProfile ? handleUnfriend : undefined}
+							/>
 						</div>
 					</div>
 
 					<div className='flex-1 h-full px-4 flex flex-col gap-6 overflow-y-auto'>
+						<div className='md:hidden flex flex-col gap-3'>
+							<ProfileCard
+								user={userInfo}
+								showAccountActions
+								onFriendChange={getUser}
+							/>
+							<FriendsCard
+								friends={userInfo?.friends}
+								onUnfriend={isOwnProfile ? handleUnfriend : undefined}
+							/>
+						</div>
 						{loading && <Loading />}
 						{posts?.length > 0 ? (
 							posts?.map((post) => (
@@ -79,10 +117,14 @@ const Profile = () => {
 					</div>
 
 					<div className='hidden w-1/4 h-full lg:flex flex-col gap-8 overflow-y-auto'>
-						<FriendsCard friends={userInfo?.friends} />
+						<FriendsCard
+							friends={userInfo?.friends}
+							onUnfriend={isOwnProfile ? handleUnfriend : undefined}
+						/>
 					</div>
 				</div>
 			</div>
+			{edit && <EditProfile />}
 		</>
 	);
 };

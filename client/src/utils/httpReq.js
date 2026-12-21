@@ -85,13 +85,25 @@ export const getUserInfo = async ({ id, token }) => {
 
 export const sendFriendRequest = async (id, token) => {
 	try {
-		await apiRequest({
+		return await apiRequest({
 			url: '/users/friend-request',
 			token,
 			method: 'POST',
 			data: { requestTo: id },
 		});
-		return false;
+	} catch (error) {
+		console.log(error);
+	}
+};
+
+export const unfriendUser = async (friendId, token) => {
+	try {
+		return await apiRequest({
+			url: '/users/unfriend',
+			token,
+			method: 'POST',
+			data: { friendId },
+		});
 	} catch (error) {
 		console.log(error);
 	}
@@ -108,5 +120,21 @@ export const viewUserProfile = async (id, token) => {
 		return false;
 	} catch (error) {
 		console.log(error);
+	}
+};
+
+export const searchUsers = async (token, search) => {
+	try {
+		const response = await apiRequest({
+			url: '/users/search',
+			token,
+			method: 'POST',
+			data: { search },
+		});
+
+		return response?.data || [];
+	} catch (error) {
+		console.log(error);
+		return [];
 	}
 };

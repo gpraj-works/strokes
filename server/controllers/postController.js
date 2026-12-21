@@ -34,9 +34,37 @@ export const getAllPosts = async (req, res) => {
 			friends.push(userId);
 		}
 
-		const query = { $or: [{ description: { $regex: search, $options: 'i' } }] };
+		const term = typeof search === 'string' ? search.trim() : '';
+		let query = {};
 
-		const posts = await Posts.find(search ? query : {}).populate({
+		if (term) {
+			const safeTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+			const regex = new RegExp(safeTerm, 'i');
+			const matchingUsers = await Users.find({
+				$or: [
+					{ firstName: regex },
+					{ lastName: regex },
+					{
+						$expr: {
+							$regexMatch: {
+								input: { $concat: ['$firstName', ' ', '$lastName'] },
+								regex: safeTerm,
+								options: 'i',
+							},
+						},
+					},
+				],
+			}).select('_id');
+
+			query = {
+				$or: [
+					{ description: regex },
+					{ userId: { $in: matchingUsers.map((u) => u._id) } },
+				],
+			};
+		}
+
+		const posts = await Posts.find(query).populate({
 			path: 'userId',
 			select: 'firstName lastName location profileUrl -password',
         }).sort({ _id: -1 }); //prettier-ignore
@@ -49,13 +77,8 @@ export const getAllPosts = async (req, res) => {
 			(post) => !friends.includes(post?.userId?._id.toString())
 		);
 
-		let postResponse = null;
-
-		if (friendsPosts?.length > 0) {
-			postResponse = search ? friendsPosts : [...friendsPosts, ...otherPosts];
-		} else {
-			postResponse = posts;
-		}
+		const postResponse =
+			friendsPosts?.length > 0 ? [...friendsPosts, ...otherPosts] : posts;
 
 		return res.status(StatusCodes.OK).json({
 			status: true,

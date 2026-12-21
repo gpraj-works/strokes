@@ -160,7 +160,7 @@ export const updateUser = async (req, res) => {
 
 		await updatedUser.populate({ path: 'friends', select: '-password' });
 
-		const token = createToken(updateUser?._id);
+		const token = createToken(updatedUser?._id);
 		updatedUser.password = undefined;
 
 		return res.status(StatusCodes.OK).json({
@@ -314,6 +314,107 @@ export const suggestedFriends = async (req, res) => {
 		return res.status(StatusCodes.OK).json({
 			status: true,
 			data: suggestedFriends,
+		});
+	} catch (error) {
+		console.log(error);
+		return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({
+			status: 'FAILED',
+			message: 'Something went wrong!',
+		});
+	}
+};
+
+export const searchUsers = async (req, res) => {
+	const { search } = req.body;
+	const term = typeof search === 'string' ? search.trim() : '';
+
+	if (!term) {
+		return res.status(StatusCodes.OK).json({
+			status: true,
+			data: [],
+		});
+	}
+
+	try {
+		const safeTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		const regex = new RegExp(safeTerm, 'i');
+
+		const users = await Users.find({
+			$or: [
+				{ firstName: regex },
+				{ lastName: regex },
+				{ profession: regex },
+				{ location: regex },
+				{
+					$expr: {
+						$regexMatch: {
+							input: { $concat: ['$firstName', ' ', '$lastName'] },
+							regex: safeTerm,
+							options: 'i',
+						},
+					},
+				},
+			],
+		})
+			.limit(10)
+			.select('firstName lastName profileUrl profession location -password');
+
+		return res.status(StatusCodes.OK).json({
+			status: true,
+			data: users,
+		});
+	} catch (error) {
+		console.log(error);
+		return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({
+			status: 'FAILED',
+			message: 'Something went wrong!',
+		});
+	}
+};
+
+export const unfriend = async (req, res) => {
+	const { userId } = req.body.user;
+	const { friendId } = req.body;
+
+	if (!friendId) {
+		return res.status(StatusCodes.BAD_REQUEST).json({
+			status: 'FAILED',
+			message: 'Friend ID is required',
+		});
+	}
+
+	try {
+		const [updatedUser] = await Promise.all([
+			Users.findByIdAndUpdate(
+				userId,
+				{ $pull: { friends: friendId } },
+				{ new: true }
+			).populate({
+				path: 'friends',
+				select: '-password',
+			}),
+			Users.findByIdAndUpdate(friendId, { $pull: { friends: userId } }),
+			FriendRequest.deleteMany({
+				$or: [
+					{ requestFrom: userId, requestTo: friendId },
+					{ requestFrom: friendId, requestTo: userId },
+				],
+			}),
+		]);
+
+		if (!updatedUser) {
+			return res.status(StatusCodes.NOT_FOUND).json({
+				status: 'FAILED',
+				message: 'User not found!',
+			});
+		}
+
+		updatedUser.password = undefined;
+
+		return res.status(StatusCodes.OK).json({
+			status: true,
+			message: 'Unfriended successfully',
+			user: updatedUser,
 		});
 	} catch (error) {
 		console.log(error);

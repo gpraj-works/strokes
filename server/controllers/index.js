@@ -10,6 +10,8 @@ import {
 	acceptRequest,
 	profileViews,
 	suggestedFriends,
+	searchUsers,
+	unfriend,
 } from './userController.js';
 import {
 	createPost,
@@ -38,6 +40,8 @@ export {
 	acceptRequest,
 	profileViews,
 	suggestedFriends,
+	searchUsers,
+	unfriend,
 };
 
 // post-controller

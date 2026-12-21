@@ -59,7 +59,7 @@ const ReplyCard = ({ reply, user, handleLike }) => {
 						) : (
 							<BsHeart />
 						)}{' '}
-						<span>{reply?.likes?.length} Likes</span>
+						<span>{reply?.likes?.length}</span>
 					</button>
 				</div>
 			</div>
@@ -259,7 +259,7 @@ const PostCard = ({ post, user, deletePost, likePost }) => {
 					) : (
 						<BsHeart />
 					)}{' '}
-					<span>{post?.likes?.length} <span className='hidden md:block'> Likes</span></span>
+					<span>{post?.likes?.length}</span>
 				</button>
 
 				<button
@@ -270,10 +270,7 @@ const PostCard = ({ post, user, deletePost, likePost }) => {
 					}}
 				>
 					<IoChatbubblesOutline />{' '}
-					<span>
-						{post?.comments?.length}{' '}
-						<span className='hidden md:block'> Comments</span>
-					</span>
+					<span>{post?.comments?.length}</span>
 				</button>
 
 				{user?._id === post?.userId?._id && (
@@ -337,7 +334,7 @@ const PostCard = ({ post, user, deletePost, likePost }) => {
 											) : (
 												<BsHeart />
 											)}{' '}
-											<span>{comment?.likes?.length} Likes</span>
+											<span>{comment?.likes?.length}</span>
 										</button>
 										<button
 											onClick={() => setReplyComments(comment?._id)}

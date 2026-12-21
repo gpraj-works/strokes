@@ -12,6 +12,8 @@ import {
 	getFriendRequest,
 	profileViews,
 	suggestedFriends,
+	searchUsers,
+	unfriend,
 } from '../controllers/index.js';
 import {
 	validateRequestResetPassword,
@@ -52,6 +54,8 @@ router.post('/accept-request', authUser, acceptRequest);
 // profile
 router.post('/profile-view', authUser, profileViews);
 router.post('/suggested-friends', authUser, suggestedFriends);
+router.post('/search', authUser, searchUsers);
+router.post('/unfriend', authUser, unfriend);
 
 // views
 router.get('/verified', (req, res) => {

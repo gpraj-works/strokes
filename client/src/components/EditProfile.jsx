@@ -22,31 +22,46 @@ const EditProfile = () => {
 
 	const onSubmit = async (data) => {
 		setIsSubmitting(true);
+		setErrMsg('');
 
 		try {
-			const uri = picture && (await fileUpload(picture));
+			let profileUrl = user?.profileUrl;
+			if (picture) {
+				profileUrl = await fileUpload(picture);
+			}
+
 			const response = await apiRequest({
 				url: '/users/update-user',
 				data: {
 					...data,
-					profileUrl: uri ? uri : user?.profileUrl,
+					profileUrl,
 				},
 				method: 'PUT',
 				token: user?.token,
 			});
 
-			if (response?.status === 'FAILED') {
-				setErrMsg(response);
+			if (response?.status !== true) {
+				setErrMsg({
+					status: 'FAILED',
+					message: response?.message || 'Failed to update profile',
+				});
 				setIsSubmitting(false);
 				return false;
 			}
 
 			const auth = { token: response?.token, ...response?.user };
 			dispatch(UserLogin(auth));
-			setTimeout(() => dispatch(UpdateProfile(false)), 3000);
+			setErrMsg({
+				status: 'SUCCESS',
+				message: response?.message || 'Profile updated successfully',
+			});
 			setIsSubmitting(false);
+			setTimeout(() => dispatch(UpdateProfile(false)), 1200);
 		} catch (error) {
-			console.log(error);
+			setErrMsg({
+				status: 'FAILED',
+				message: error?.message || 'Failed to update profile',
+			});
 			setIsSubmitting(false);
 		}
 	};
@@ -145,7 +160,7 @@ const EditProfile = () => {
 										className='hidden'
 										id='imageUpload'
 										data-max-size='5120'
-										accept='.jpg, .png'
+										accept='.jpg, .jpeg, .png, .webp'
 										onChange={(e) => handleSelect(e)}
 									/>
 									<span>{picture ? picture?.name : 'Upload image'}</span>
@@ -168,7 +183,7 @@ const EditProfile = () => {
 							<span
 								role='alert'
 								className={`text-sm ${
-									errMsg?.status === 'failed'
+									errMsg?.status?.toLowerCase() === 'failed'
 										? 'text-[#f64949fe]'
 										: 'text-[#2ba150fe]'
 								} mt-0.5`}

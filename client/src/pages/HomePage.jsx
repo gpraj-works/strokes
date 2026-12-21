@@ -15,6 +15,7 @@ import {
 	getUserInfo,
 	likePost,
 	sendFriendRequest,
+	unfriendUser,
 } from '../utils/httpReq.js';
 import { UserLogin } from '../toolkit/slices/userSlice.js';
 
@@ -63,7 +64,10 @@ const HomePage = () => {
 			await fetchPost();
 			setPosting(false);
 		} catch (error) {
-			console.log(error);
+			setErrMsg({
+				status: 'FAILED',
+				message: error?.message || 'Failed to create post',
+			});
 			setPosting(false);
 		}
 	};
@@ -113,11 +117,26 @@ const HomePage = () => {
 
 	const handleFriendRequest = async (id) => {
 		try {
-			await sendFriendRequest(id, user?.token);
-			await fetchSuggestedFriends();
-			alert('Friend request sent!');
+			const response = await sendFriendRequest(id, user?.token);
+			if (response?.status === true) {
+				await fetchSuggestedFriends();
+				alert('Friend request sent!');
+			} else {
+				alert(response?.message || 'Unable to send friend request');
+			}
 		} catch (error) {
 			console.log(error);
+		}
+	};
+
+	const handleUnfriend = async (friendId) => {
+		if (!confirm('Remove this friend?')) return;
+		const response = await unfriendUser(friendId, user?.token);
+		if (response?.status === true && response?.user) {
+			dispatch(UserLogin({ token: user?.token, ...response.user }));
+			await fetchSuggestedFriends();
+		} else {
+			alert(response?.message || 'Unable to unfriend');
 		}
 	};
 
@@ -129,8 +148,12 @@ const HomePage = () => {
 				method: 'POST',
 				data: { rid: id, status },
 			});
-			setFriendRequest(response?.data);
-			alert('Friend request accepted!');
+			await Promise.all([
+				fetchFriendRequests(),
+				fetchSuggestedFriends(),
+				getUser(),
+			]);
+			alert(response?.message || `Friend request ${status}!`);
 		} catch (error) {
 			console.log(error);
 		}
@@ -160,7 +183,7 @@ const HomePage = () => {
 				<div className='w-full flex gap-2 lg:gap-4 pt-5 pb-10 h-full'>
 					<div className='hidden w-1/3 lg:w-1/4 h-full md:flex flex-col gap-3 overflow-y-auto'>
 						<ProfileCard user={user} />
-						<FriendsCard friends={user?.friends} />
+						<FriendsCard friends={user?.friends} onUnfriend={handleUnfriend} />
 					</div>
 					<div className='flex-1 h-full px-4 flex flex-col gap-4 overflow-y-auto'>
 						<form
@@ -275,7 +298,7 @@ const HomePage = () => {
 							<div className='w-full flex flex-col gap-4 pt-4'>
 								{friendRequest?.map(({ _id, requestFrom: from }) => (
 									<div key={_id} className='flex items-center justify-between'>
-										<Link to={'/profile/' + _id} className='flex gap-2'>
+										<Link to={'/profile/' + from?._id} className='flex gap-2'>
 											<img
 												src={from?.profileUrl ?? NoProfile}
 												alt={from?.email}

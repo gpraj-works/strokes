@@ -2,21 +2,59 @@ import propTypes from 'prop-types';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { NoProfile } from '../assets';
-import { BiSolidEdit, BiPlusCircle } from 'react-icons/bi';
+import { BiSolidEdit, BiPlusCircle, BiUserMinus } from 'react-icons/bi';
 import {
 	BsBriefcase,
 	BsFacebook,
 	BsInstagram,
+	BsMoonStars,
+	BsSun,
 	BsTwitterX,
 } from 'react-icons/bs';
+import { RiShutDownLine } from 'react-icons/ri';
 import { SlLocationPin } from 'react-icons/sl';
 import Button from './Button';
-import { UpdateProfile } from '../toolkit/slices/userSlice';
+import { UpdateProfile, UserLogin, UserLogout } from '../toolkit/slices/userSlice';
+import { SetTheme } from '../toolkit/slices/themeSlice';
+import { sendFriendRequest, unfriendUser } from '../utils/httpReq';
 import moment from 'moment';
 
-const ProfileCard = ({ user }) => {
-	const { user: data, edit } = useSelector((state) => state.user);
+const ProfileCard = ({ user, showAccountActions = false, onFriendChange }) => {
+	const { user: data } = useSelector((state) => state.user);
+	const { theme } = useSelector((state) => state.theme);
 	const dispatch = useDispatch();
+	const isOwnProfile = Boolean(user?._id && user?._id === data?._id);
+	const isFriend = Boolean(
+		user?._id &&
+			(data?.friends || []).some(
+				(friend) =>
+					(typeof friend === 'object' ? friend?._id : friend) === user._id
+			)
+	);
+
+	const changeTheme = () => {
+		dispatch(SetTheme(theme === 'dark' ? 'light' : 'dark'));
+	};
+
+	const handleAddFriend = async () => {
+		const response = await sendFriendRequest(user?._id, data?.token);
+		if (response?.status === true) {
+			alert('Friend request sent!');
+		} else {
+			alert(response?.message || 'Unable to send friend request');
+		}
+	};
+
+	const handleUnfriend = async () => {
+		if (!confirm('Remove this friend?')) return;
+		const response = await unfriendUser(user?._id, data?.token);
+		if (response?.status === true && response?.user) {
+			dispatch(UserLogin({ token: data?.token, ...response.user }));
+			onFriendChange?.();
+		} else {
+			alert(response?.message || 'Unable to unfriend');
+		}
+	};
 	return (
 		<div className='w-full bg-primary flex flex-col items-center shadow-sm rounded-xl px-6 py-4'>
 			<div className='w-full flex items-center justify-between border-b accent-border pb-4'>
@@ -36,18 +74,34 @@ const ProfileCard = ({ user }) => {
 					</div>
 				</Link>
 				<div className='inline-flex items-center'>
-					{user?._id === data?._id ? (
-						<Button
-							title={<BiSolidEdit size={20} />}
-							style='text-strokes-700'
-							onClick={() => dispatch(UpdateProfile(true))}
-						/>
+					{isOwnProfile ? (
+						showAccountActions && (
+							<Button
+								title={<BiSolidEdit size={20} />}
+								style='text-strokes-700'
+								onClick={() => dispatch(UpdateProfile(true))}
+							/>
+						)
+					) : isFriend ? (
+						<button
+							type='button'
+							title='Unfriend'
+							aria-label='Unfriend'
+							className='text-danger hover:opacity-80 transition-opacity outline-none'
+							onClick={handleUnfriend}
+						>
+							<BiUserMinus size={22} />
+						</button>
 					) : (
-						<Button
-							title={<BiPlusCircle size={20} />}
-							style='text-strokes-700'
-							onClick={() => {}}
-						/>
+						<button
+							type='button'
+							title='Add friend'
+							aria-label='Add friend'
+							className='text-strokes-700 hover:text-strokes-500 transition-colors outline-none'
+							onClick={handleAddFriend}
+						>
+							<BiPlusCircle size={20} />
+						</button>
 					)}
 				</div>
 			</div>
@@ -102,10 +156,34 @@ const ProfileCard = ({ user }) => {
 					<span className='text-accent-light'>Twitter</span>
 				</button>
 			</div>
+			{showAccountActions && isOwnProfile && (
+				<div className='w-full flex flex-col gap-3 border-t accent-border pt-4 mt-4'>
+					<button
+						type='button'
+						onClick={changeTheme}
+						className='w-full inline-flex items-center gap-2 text-accent-white hover:text-strokes-700 transition-colors outline-none'
+					>
+						{theme === 'dark' ? <BsSun size={16} /> : <BsMoonStars size={16} />}
+						<span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+					</button>
+					<button
+						type='button'
+						onClick={() => dispatch(UserLogout())}
+						className='w-full inline-flex items-center gap-2 text-danger hover:opacity-80 transition-opacity outline-none'
+					>
+						<RiShutDownLine size={16} />
+						<span>Log out</span>
+					</button>
+				</div>
+			)}
 		</div>
 	);
 };
 
-ProfileCard.propTypes = { user: propTypes.object };
+ProfileCard.propTypes = {
+	user: propTypes.object,
+	showAccountActions: propTypes.bool,
+	onFriendChange: propTypes.func,
+};
 
 export default ProfileCard;
